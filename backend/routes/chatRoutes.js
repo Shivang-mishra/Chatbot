@@ -9,6 +9,12 @@ router.post('/public', chatLimiter, async (req, res) => {
         if (!messages || !Array.isArray(messages)) {
             return res.status(400).json({ error: "Messages array is required." });
         }
+        const isValid = messages.length > 0 && messages.every(msg =>
+            msg && ['user', 'assistant'].includes(msg.role) && typeof msg.content === 'string' && msg.content.trim()
+        );
+        if (!isValid) {
+            return res.status(400).json({ error: "Each message needs a valid role and content." });
+        }
         
         const responseText = await geminiService.getChatResponse(messages);
         res.json({ content: responseText });

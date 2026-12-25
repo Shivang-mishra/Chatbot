@@ -6,6 +6,7 @@ import Sidebar from "./components/Sidebar/Sidebar"
 import Login from "./pages/Login"
 import Register from "./pages/Register"
 import Admin from "./pages/Admin"
+import Settings from "./pages/Settings"
 import { AuthContext } from "./context/AuthContext"
 
 function Toast({ message, onClose }) {
@@ -66,8 +67,6 @@ function PublicRoute({ children }) {
   if (user) return <Navigate to="/" replace />;
   return children;
 }
-
-import Settings from "./pages/Settings"
 
 function App() {
   const [toastMessage, setToastMessage] = useState("");

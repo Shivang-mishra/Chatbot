@@ -2,14 +2,15 @@ const User = require('../models/User');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
-console.log("HELLO FROM AUTH CONTROLLER");
-
 exports.register = async (req, res) => {
     try {
         const { name, email, password } = req.body;
         
         if (!name || !email || !password) {
             return res.status(400).json({ error: "Name, email, and password are required." });
+        }
+        if (typeof name !== 'string' || typeof email !== 'string' || typeof password !== 'string') {
+            return res.status(400).json({ error: "Invalid input." });
         }
         
         const existingUser = await User.findOne({ email });
@@ -53,6 +54,10 @@ exports.login = async (req, res) => {
         if (!email || !password) {
             return res.status(400).json({ error: "Email and password are required." });
         }
+        // Only accept plain strings, so query objects like {"$ne": null} cannot reach MongoDB
+        if (typeof email !== 'string' || typeof password !== 'string') {
+            return res.status(400).json({ error: "Invalid credentials." });
+        }
         
         const user = await User.findOne({ email });
         if (!user) {
@@ -74,7 +79,7 @@ exports.login = async (req, res) => {
             maxAge: 7 * 24 * 60 * 60 * 1000
         });
         
-        res.json({ message: "Logged in successfully.", token, user: { id: user._id, name: user.name, email: user.email, role: user.role } });
+        res.json({ message: "Logged in successfully.", user: { id: user._id, name: user.name, email: user.email, role: user.role } });
     } catch (error) {
         console.error("Error in login:", error.message || error);
         res.status(500).json({ error: "Something went wrong on the server. Please try again." });

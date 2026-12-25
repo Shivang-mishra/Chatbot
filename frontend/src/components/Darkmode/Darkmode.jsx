@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { MdOutlineWbSunny } from "react-icons/md"
 import { LuMoon } from "react-icons/lu";
 import "./Darkmode.css"

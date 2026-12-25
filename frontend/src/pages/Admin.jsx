@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Sidebar from '../components/Sidebar/Sidebar';
 import Seperation from '../components/seperation/Seperation';
 import { getApiUrl } from '../config/api';
@@ -8,12 +8,8 @@ function Admin() {
     const [error, setError] = useState(null);
 
     useEffect(() => {
-        const token = localStorage.getItem('token');
         fetch(getApiUrl('/api/admin/users'), { 
-            credentials: 'include',
-            headers: {
-                'Authorization': `Bearer ${token}`
-            }
+            credentials: 'include'
         })
             .then(res => {
                 if (!res.ok) throw new Error("Unauthorized");

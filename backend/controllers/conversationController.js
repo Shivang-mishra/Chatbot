@@ -7,7 +7,7 @@ exports.createConversation = async (req, res) => {
         const { messageContent } = req.body;
         
         let title = "New Conversation";
-        if (messageContent) {
+        if (typeof messageContent === 'string' && messageContent.trim()) {
             title = messageContent.length > 30 ? messageContent.substring(0, 27) + "..." : messageContent;
         }
 
@@ -23,7 +23,7 @@ exports.createConversation = async (req, res) => {
 
 exports.getConversations = async (req, res) => {
     try {
-        const conversations = await Conversation.find({ userId: req.user.userId }).sort({ createdAt: -1 });
+        const conversations = await Conversation.find({ userId: req.user.userId }).sort({ updatedAt: -1 });
         res.json(conversations);
     } catch (error) {
         console.error("Error getting conversations:", error.message);
@@ -70,7 +70,7 @@ exports.renameConversation = async (req, res) => {
         const conversationId = req.params.id;
         const { title } = req.body;
         
-        if (!title || !title.trim()) {
+        if (typeof title !== 'string' || !title.trim()) {
             return res.status(400).json({ error: "Title is required." });
         }
         
@@ -96,7 +96,7 @@ exports.addMessageToConversation = async (req, res) => {
         const conversationId = req.params.id;
         const { content } = req.body;
         
-        if (!content || !content.trim()) {
+        if (typeof content !== 'string' || !content.trim()) {
             return res.status(400).json({ error: "Message content is required." });
         }
         
@@ -120,6 +120,8 @@ exports.addMessageToConversation = async (req, res) => {
             responseText = await geminiService.getChatResponse(messagesForGemini);
         } catch (geminiError) {
             console.error("Gemini Error:", geminiError.message);
+            // Remove the unanswered message so a retry does not save it twice
+            await Message.deleteOne({ _id: userMessage._id });
             const errMessage = geminiError.message.toLowerCase();
             if (errMessage.includes("429") || errMessage.includes("resource_exhausted") || errMessage.includes("quota")) {
                 return res.status(429).json({ error: "RATE_LIMIT" });

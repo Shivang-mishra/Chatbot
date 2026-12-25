@@ -1,4 +1,4 @@
-import React, { createContext, useState, useEffect } from 'react';
+import { createContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { getApiUrl } from '../config/api';
@@ -45,12 +45,12 @@ export function AuthProvider({ children }) {
                 body: JSON.stringify({ email, password })
             });
             data = await res.json();
-        } catch (err) {
+        } catch {
             throw new Error("Unable to connect to the server. Please try again.");
         }
 
         if (res.ok) {
-            localStorage.setItem('token', data.token);
+            localStorage.removeItem('token'); // clear token saved by older versions
             setUser(data.user);
             navigate('/');
         } else {
@@ -78,7 +78,7 @@ export function AuthProvider({ children }) {
                 body: JSON.stringify({ name, email, password })
             });
             data = await res.json();
-        } catch (err) {
+        } catch {
             throw new Error("Unable to connect to the server. Please try again.");
         }
 

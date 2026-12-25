@@ -47,6 +47,17 @@ app.use(
 app.use('/api/chat', chatRoutes);
 app.use('/api/admin', adminRoutes);
 
+app.use((req, res) => {
+    res.status(404).json({ error: "Route not found." });
+});
+
+app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    const status = err.status || 500;
+    if (status >= 500) console.error("Server error:", err.message);
+    res.status(status).json({ error: status >= 500 ? "Something went wrong on the server." : "Invalid request." });
+});
+
 app.listen(PORT, () => {
     console.log(`Backend server running on port ${PORT}`);
 });
