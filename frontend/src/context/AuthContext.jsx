@@ -1,4 +1,4 @@
-import React, { createContext, useState, useEffect } from 'react';
+import { createContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { getApiUrl } from '../config/api';
@@ -45,12 +45,12 @@ export function AuthProvider({ children }) {
                 body: JSON.stringify({ email, password })
             });
             data = await res.json();
-        } catch (err) {
+        } catch {
             throw new Error("Unable to connect to the server. Please try again.");
         }
 
         if (res.ok) {
-            localStorage.setItem('token', data.token);
+            localStorage.removeItem('token'); // clear token saved by older versions
             setUser(data.user);
             navigate('/');
         } else {
@@ -78,7 +78,7 @@ export function AuthProvider({ children }) {
                 body: JSON.stringify({ name, email, password })
             });
             data = await res.json();
-        } catch (err) {
+        } catch {
             throw new Error("Unable to connect to the server. Please try again.");
         }
 
@@ -96,11 +96,19 @@ export function AuthProvider({ children }) {
         }
     };
 
-    const logout = async () => {
-        await fetch(getApiUrl('/api/auth/logout'), { method: 'POST', credentials: 'include' });
+    const logout = async (redirectTo = '/login') => {
+        try {
+            const res = await fetch(getApiUrl('/api/auth/logout'), { method: 'POST', credentials: 'include' });
+            if (!res.ok) throw new Error("Logout failed");
+        } catch (err) {
+            // The login cookie is still active, so do not show the user as logged out
+            console.error(err);
+            window.dispatchEvent(new CustomEvent('show-toast', { detail: "Could not log out. Please check your connection and try again." }));
+            return;
+        }
         localStorage.removeItem('token');
         setUser(null);
-        navigate('/login');
+        navigate(redirectTo);
     };
 
     return (

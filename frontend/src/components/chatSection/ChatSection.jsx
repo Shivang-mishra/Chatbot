@@ -1,16 +1,15 @@
-import React, { useContext, useState, useEffect, useRef } from 'react'
+import { useContext, useState, useEffect, useRef } from 'react'
 import "./ChatSection.css"
 import Darkmode from '../Darkmode/Darkmode'
 import { LuSendHorizonal, LuCopy, LuRefreshCw } from "react-icons/lu";
-import { FaRobot, FaReact, FaPython, FaDatabase, FaBug } from "react-icons/fa";
 import RobotIcon from '../../assets/robot.svg';
 import { dataContext } from '../../context/UserContext';
 import { AuthContext } from '../../context/AuthContext';
 import ReactMarkdown from 'react-markdown'
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
+import { PrismAsyncLight as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { atomDark } from 'react-syntax-highlighter/dist/esm/styles/prism'
 
-const CodeBlock = ({ match, className, children, props }) => {
+const CodeBlock = ({ match, children, props }) => {
     const [isCopied, setIsCopied] = useState(false);
     const codeString = String(children).replace(/\n$/, '');
     
@@ -30,18 +29,19 @@ const CodeBlock = ({ match, className, children, props }) => {
             </div>
             <SyntaxHighlighter
                 {...props}
-                children={codeString}
                 style={atomDark}
                 language={match[1]}
                 PreTag="div"
                 customStyle={{ borderRadius: '0 0 8px 8px', margin: 0, padding: '15px', background: 'var(--btn-background-color)' }}
-            />
+            >
+                {codeString}
+            </SyntaxHighlighter>
         </div>
     );
 };
 
 function ChatSection() {
-  const { sent, input, setInput, showResult, messages, error, loading } = useContext(dataContext)
+  const { sent, regenerate, input, setInput, showResult, messages, error, loading } = useContext(dataContext)
   const { user } = useContext(AuthContext)
   
   const topSectionRef = useRef(null);
@@ -75,25 +75,6 @@ function ChatSection() {
     setTimeout(() => {
         setCopiedStates(prev => ({...prev, [index]: false}));
     }, 2000);
-  }
-
-  const handleRegenerate = () => {
-      if (messages.length > 0) {
-          let lastUserMessage = "";
-          for (let i = messages.length - 1; i >= 0; i--) {
-              if (messages[i].role === 'user') {
-                  lastUserMessage = messages[i].content;
-                  break;
-              }
-          }
-          if (lastUserMessage) {
-              sent(lastUserMessage);
-          }
-      }
-  }
-
-  const handleCardClick = (prompt) => {
-    setInput(prompt);
   }
 
   return (
@@ -130,7 +111,7 @@ function ChatSection() {
                                                     code({node, inline, className, children, ...props}) {
                                                         const match = /language-(\w+)/.exec(className || '')
                                                         return !inline && match ? (
-                                                            <CodeBlock match={match} className={className} children={children} props={props} />
+                                                            <CodeBlock match={match} props={props}>{children}</CodeBlock>
                                                         ) : (
                                                             <code {...props} className={className}>
                                                                 {children}
@@ -147,7 +128,7 @@ function ChatSection() {
                                                 <LuCopy /> {copiedStates[index] ? 'Copied ✓' : 'Copy'}
                                             </button>
                                             {index === messages.length - 1 && !loading && (
-                                                <button className="action-btn-text" onClick={handleRegenerate} title="Regenerate message">
+                                                <button className="action-btn-text" onClick={regenerate} title="Regenerate message">
                                                     <LuRefreshCw /> Regenerate
                                                 </button>
                                             )}

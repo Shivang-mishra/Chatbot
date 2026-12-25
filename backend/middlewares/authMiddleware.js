@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const User = require('../models/User');
 
 exports.authenticateUser = (req, res, next) => {
     let token = req.cookies.token;
@@ -12,7 +13,7 @@ exports.authenticateUser = (req, res, next) => {
     }
     
     try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
         req.user = { userId: decoded.userId, role: decoded.role };
         next();
     } catch (error) {
@@ -20,9 +21,16 @@ exports.authenticateUser = (req, res, next) => {
     }
 };
 
-exports.requireAdmin = (req, res, next) => {
-    if (!req.user || req.user.role !== 'admin') {
-        return res.status(403).json({ error: "Forbidden. Admin access required." });
+// Check the role in the database, because the role inside an old token can be outdated
+exports.requireAdmin = async (req, res, next) => {
+    try {
+        const user = req.user && await User.findById(req.user.userId);
+        if (!user || user.role !== 'admin') {
+            return res.status(403).json({ error: "Forbidden. Admin access required." });
+        }
+        next();
+    } catch (error) {
+        console.error("Error checking admin:", error.message);
+        res.status(500).json({ error: "Something went wrong on the server." });
     }
-    next();
 };

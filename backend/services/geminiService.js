@@ -1,6 +1,9 @@
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const { queryRouter } = require('./routerService');
 
+const MODEL_NAME = process.env.GEMINI_MODEL || 'gemini-robotics-er-2-preview';
+const MAX_HISTORY_MESSAGES = 20;
+
 const apiKey = process.env.GEMINI_API_KEY;
 let genAI = null;
 
@@ -66,7 +69,7 @@ Asia/Kolkata (IST)
 - Do not claim current/live information unless reliable runtime/external data is provided.`;
 
     const modelOptions = {
-        model: "gemini-robotics-er-2-preview",
+        model: MODEL_NAME,
         systemInstruction: systemInstruction,
     };
 
@@ -79,7 +82,12 @@ Asia/Kolkata (IST)
     const promptMessage = messages[messages.length - 1];
     const prompt = promptMessage.content;
     
-    const historyMessages = messages.slice(0, -1);
+    // Send only recent messages, to save tokens in long chats
+    const historyMessages = messages.slice(0, -1).slice(-MAX_HISTORY_MESSAGES);
+    // Gemini needs the history to start with a user message
+    while (historyMessages.length > 0 && historyMessages[0].role !== 'user') {
+        historyMessages.shift();
+    }
     const history = historyMessages.map(msg => ({
         role: msg.role === 'user' ? 'user' : 'model',
         parts: [{ text: msg.content }]

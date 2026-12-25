@@ -6,7 +6,7 @@ async function queryRouter(messages) {
     
     const genAI = new GoogleGenerativeAI(apiKey);
     const model = genAI.getGenerativeModel({
-        model: "gemini-robotics-er-2-preview",
+        model: process.env.GEMINI_MODEL || 'gemini-robotics-er-2-preview',
         systemInstruction: `You are a query routing engine. Categorize the user's LAST message into exactly ONE of the following categories:
 GENERAL - Factual knowledge, programming, logic, translation, coding, generic questions.
 CURRENT_DATE_TIME - Asking about the current date, time, today, yesterday, tomorrow, etc.
@@ -20,8 +20,15 @@ Respond with ONLY the exact string of the category. No punctuation or markdown.`
     });
 
     const promptMessage = messages[messages.length - 1].content;
-    const result = await model.generateContent(promptMessage);
-    let category = result.response.text().trim();
+    let category;
+    try {
+        const result = await model.generateContent(promptMessage);
+        category = result.response.text().trim();
+    } catch (error) {
+        // If routing fails, still try to answer as a general question
+        console.error("Router error:", error.message);
+        return 'GENERAL';
+    }
     
     // Fallback if the model gives weird output
     const validCategories = ['GENERAL', 'CURRENT_DATE_TIME', 'WEB_SEARCH', 'WEATHER', 'SPORTS', 'MARKET', 'UNKNOWN'];

@@ -1,12 +1,10 @@
-import React, { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { AuthContext } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
 import Sidebar from '../components/Sidebar/Sidebar';
 import Seperation from '../components/seperation/Seperation';
 
 function Settings() {
     const { user, logout } = useContext(AuthContext);
-    const navigate = useNavigate();
     
     // Manage darkmode state across the app
     const [mode, setMode] = useState(() => {
@@ -63,7 +61,7 @@ function Settings() {
                         <h3 style={{ marginBottom: '15px', color: '#ff4d4d' }}>Security</h3>
                         <div>
                             <button 
-                                onClick={logout}
+                                onClick={() => logout()}
                                 style={{
                                     padding: '10px 20px',
                                     borderRadius: '5px',

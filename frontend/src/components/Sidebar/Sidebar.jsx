@@ -1,6 +1,6 @@
-import React, { useContext, useState, useEffect, useRef } from 'react';
+import { useContext, useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { GiHamburgerMenu, GiPin } from "react-icons/gi";
+import { GiHamburgerMenu } from "react-icons/gi";
 import { FaPlus, FaTrash, FaEdit, FaSignOutAlt, FaRobot, FaUser, FaUserPlus, FaSearch, FaEllipsisV, FaThumbtack } from "react-icons/fa";
 import { FaRegMessage } from "react-icons/fa6";
 import { MdOutlineAdminPanelSettings, MdSettings } from "react-icons/md";
@@ -108,8 +108,7 @@ function Sidebar() {
     } else if (type === 'DELETE') {
       deleteConversation(data._id);
     } else if (type === 'CREATE_ACCOUNT') {
-      logout();
-      navigate('/register');
+      logout('/register');
     }
     closeModal();
   };
@@ -169,7 +168,6 @@ function Sidebar() {
 
   const renderConversationItem = (item) => {
     const isActive = activeConversationId === item._id;
-    const isPinned = pinnedIds.includes(item._id);
     
     return (
       <div 
