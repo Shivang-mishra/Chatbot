@@ -11,9 +11,12 @@ router.post('/public', chatLimiter, async (req, res) => {
         }
         const isValid = messages.length > 0 && messages.every(msg =>
             msg && ['user', 'assistant'].includes(msg.role) && typeof msg.content === 'string' && msg.content.trim()
-        );
+        ) && messages[messages.length - 1].role === 'user';
         if (!isValid) {
             return res.status(400).json({ error: "Each message needs a valid role and content." });
+        }
+        if (messages[messages.length - 1].content.length > 10000) {
+            return res.status(400).json({ error: "Message is too long. Maximum is 10000 characters." });
         }
         
         const responseText = await geminiService.getChatResponse(messages);

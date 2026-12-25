@@ -3,7 +3,7 @@ import { MdOutlineWbSunny } from "react-icons/md"
 import { LuMoon } from "react-icons/lu";
 import "./Darkmode.css"
 function Darkmode() {
-  const [mode,setMode]=useState("darkmode")
+  const [mode,setMode]=useState(() => localStorage.getItem('theme-preference') || 'darkmode')
   function toggle(){
     if(mode==="darkmode"){
       setMode("lightmode")
@@ -13,6 +13,7 @@ function Darkmode() {
   }
   useEffect(()=>{
 document.body.className=mode
+    localStorage.setItem('theme-preference', mode)
   },[mode])
   return (
     <button className="darkmodebtn" onClick={()=>{

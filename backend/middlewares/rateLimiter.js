@@ -30,7 +30,7 @@ const registerLimiter = rateLimit({
 // General API limiter
 const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 100, // 100 requests per 15 minutes
+    max: 300, // 300 requests per 15 minutes (login, register and chat have their own stricter limits)
     message: { error: "Too many requests from this IP, please try again after 15 minutes" },
     standardHeaders: true,
     legacyHeaders: false,

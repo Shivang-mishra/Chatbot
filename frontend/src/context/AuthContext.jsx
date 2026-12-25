@@ -96,11 +96,19 @@ export function AuthProvider({ children }) {
         }
     };
 
-    const logout = async () => {
-        await fetch(getApiUrl('/api/auth/logout'), { method: 'POST', credentials: 'include' });
+    const logout = async (redirectTo = '/login') => {
+        try {
+            const res = await fetch(getApiUrl('/api/auth/logout'), { method: 'POST', credentials: 'include' });
+            if (!res.ok) throw new Error("Logout failed");
+        } catch (err) {
+            // The login cookie is still active, so do not show the user as logged out
+            console.error(err);
+            window.dispatchEvent(new CustomEvent('show-toast', { detail: "Could not log out. Please check your connection and try again." }));
+            return;
+        }
         localStorage.removeItem('token');
         setUser(null);
-        navigate('/login');
+        navigate(redirectTo);
     };
 
     return (

@@ -54,7 +54,9 @@ function Register() {
                     <input 
                         type="password" 
                         className="auth-input"
-                        placeholder="Password" 
+                        placeholder="Password (at least 8 characters)" 
+                        minLength={8}
+                        maxLength={72}
                         value={password} 
                         onChange={e => setPassword(e.target.value)} 
                         disabled={isSubmitting}

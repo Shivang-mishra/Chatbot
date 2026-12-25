@@ -1,11 +1,11 @@
-import { createContext, useState, useEffect, useContext } from 'react'
+import { createContext, useState, useEffect, useContext, useRef } from 'react'
 import { AuthContext } from './AuthContext'
 import { getApiUrl } from '../config/api'
 
 export const dataContext = createContext()
 
 function UserContext({ children }) {
-    const { user } = useContext(AuthContext);
+    const { user, loading: authLoading } = useContext(AuthContext);
     const [input, setInput] = useState("")
     const [showResult, setShowResult] = useState(false)
     const [loading, setLoading] = useState(false)
@@ -14,8 +14,16 @@ function UserContext({ children }) {
     const [conversations, setConversations] = useState([])
     const [activeConversationId, setActiveConversationId] = useState(null)
 
+    // Changes every time a chat is opened or a message is sent, so late answers can be ignored
+    const openChatRef = useRef(0)
+
     useEffect(() => {
+        // Wait for the login check, otherwise the saved chat id is removed on every reload
+        if (authLoading) return;
         if (user) {
+            // Clear any guest chat before showing the user's own chats
+            setMessages([]);
+            setShowResult(false);
             fetchConversations();
             const storedId = localStorage.getItem('activeConversationId');
             if (storedId) {
@@ -23,12 +31,9 @@ function UserContext({ children }) {
             }
         } else {
             setConversations([]);
-            setMessages([]);
-            setActiveConversationId(null);
-            localStorage.removeItem('activeConversationId');
-            setShowResult(false);
+            newChat();
         }
-    }, [user])
+    }, [user, authLoading])
 
     async function fetchConversations() {
         if (!user) return;
@@ -44,6 +49,7 @@ function UserContext({ children }) {
     }
 
     function newChat() {
+        openChatRef.current++;
         setActiveConversationId(null)
         localStorage.removeItem('activeConversationId');
         setShowResult(false)
@@ -54,6 +60,8 @@ function UserContext({ children }) {
 
     async function loadConversation(id, isInitialLoad = false) {
         if (!user) return;
+        const chatId = ++openChatRef.current;
+        const isSameChat = () => openChatRef.current === chatId;
         try {
             setLoading(true);
             setError(null);
@@ -65,19 +73,21 @@ function UserContext({ children }) {
                 throw new Error(data.error || "Failed to load conversation");
             }
             
+            if (!isSameChat()) return;
             setActiveConversationId(id);
             localStorage.setItem('activeConversationId', id);
             setMessages(data.messages);
             setShowResult(data.messages.length > 0);
         } catch (err) {
             console.error(err);
+            if (!isSameChat()) return;
             if (isInitialLoad) {
                 newChat();
             } else {
-                setError(err.message);
+                setError(getDisplayError(err));
             }
         } finally {
-            setLoading(false);
+            if (isSameChat()) setLoading(false);
         }
     }
 
@@ -118,95 +128,114 @@ function UserContext({ children }) {
         }
     }
 
+    // Send a request and return its JSON, or throw an error that can be shown to the user
+    async function postJson(url, body) {
+        const response = await fetch(getApiUrl(url), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify(body)
+        });
+
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) {
+            throw new Error("Unexpected server response. Please try again.");
+        }
+        const result = await response.json();
+
+        if (!response.ok) {
+            if (response.status === 429) {
+                const message = "Too many requests. Please wait a moment and try again.";
+                window.dispatchEvent(new CustomEvent('show-toast', { detail: message }));
+                throw new Error(message);
+            }
+            throw new Error(result.error || "Failed to get AI response.");
+        }
+        return result;
+    }
+
+    function getDisplayError(err) {
+        const message = err.message || "Failed to process your request. Please try again.";
+        if (/failed to fetch|network ?error|load failed/i.test(message)) {
+            return "Unable to connect to the server. Please check your connection.";
+        }
+        return message;
+    }
+
     async function sent(input) {
-        if (!input.trim()) return;
+        if (!input.trim() || loading) return;
+        const chatId = ++openChatRef.current;
+        const isSameChat = () => openChatRef.current === chatId;
+        const oldMessages = messages;
+        const newMessages = [...messages, { role: "user", content: input }];
+
         setError(null)
         setShowResult(true)
         setLoading(true)
-
-        const newMessages = [...messages, { role: "user", content: input }];
+        setInput("")
         setMessages(newMessages);
 
         try {
-            if (user && (user._id || user.id)) {
+            let answer;
+            if (user) {
                 let convId = activeConversationId;
-                
                 if (!convId) {
-                    const createRes = await fetch(getApiUrl('/api/conversations'), {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        credentials: 'include',
-                        body: JSON.stringify({ messageContent: input })
-                    });
-                    const convData = await createRes.json();
-                    if (!createRes.ok) {
-                        if (createRes.status === 429 || convData.error === "RATE_LIMIT") {
-                            window.dispatchEvent(new CustomEvent('show-toast', { detail: "Too many requests. Please wait a moment and try again." }));
-                            throw new Error("Too many requests. Please wait a moment and try again.");
-                        }
-                        throw new Error(convData.error || "Failed to create conversation");
+                    const conversation = await postJson('/api/conversations', { messageContent: input });
+                    convId = conversation._id;
+                    if (isSameChat()) {
+                        setActiveConversationId(convId);
+                        localStorage.setItem('activeConversationId', convId);
                     }
-                    
-                    convId = convData._id;
-                    setActiveConversationId(convId);
-                    localStorage.setItem('activeConversationId', convId);
-                    fetchConversations();
                 }
-
-                const msgRes = await fetch(getApiUrl(`/api/conversations/${convId}/messages`), {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    credentials: 'include',
-                    body: JSON.stringify({ content: input })
-                });
-
-                const contentType = msgRes.headers.get('content-type');
-                if (!contentType || !contentType.includes('application/json')) {
-                    throw new Error("Unexpected server response. Please try again.");
-                }
-                const msgData = await msgRes.json();
-
-                if (!msgRes.ok) {
-                    if (msgRes.status === 429 || msgData.error === "RATE_LIMIT") {
-                        window.dispatchEvent(new CustomEvent('show-toast', { detail: "Too many requests. Please wait a moment and try again." }));
-                        throw new Error("Too many requests. Please wait a moment and try again.");
-                    }
-                    throw new Error(msgData.error || "Failed to get AI response.");
-                }
-
-                setMessages(prev => [...prev, { role: "assistant", content: msgData.content }]);
+                answer = await postJson(`/api/conversations/${convId}/messages`, { content: input });
+                fetchConversations();
             } else {
-                const msgRes = await fetch(getApiUrl('/api/chat/public'), {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ messages: newMessages })
-                });
-                const contentType = msgRes.headers.get('content-type');
-                if (!contentType || !contentType.includes('application/json')) {
-                    throw new Error("Unexpected server response. Please try again.");
-                }
-                const msgData = await msgRes.json();
-
-                if (!msgRes.ok) {
-                    if (msgRes.status === 429 || msgData.error === "RATE_LIMIT") {
-                        window.dispatchEvent(new CustomEvent('show-toast', { detail: "Too many requests. Please wait a moment and try again." }));
-                        throw new Error("Too many requests. Please wait a moment and try again.");
-                    }
-                    throw new Error(msgData.error || "Failed to get AI response.");
-                }
-
-                setMessages(prev => [...prev, { role: "assistant", content: msgData.content }]);
+                answer = await postJson('/api/chat/public', { messages: newMessages.slice(-20) });
+            }
+            // Ignore the answer if the user has opened another chat meanwhile
+            if (isSameChat()) {
+                setMessages([...newMessages, { role: "assistant", content: answer.content }]);
             }
         } catch (err) {
             console.error(err);
-            let displayError = err.message || "Failed to process your request. Please try again.";
-            if (displayError.toLowerCase().includes("failed to fetch") || displayError.toLowerCase().includes("network error")) {
-                displayError = "Unable to connect to the server. Please check your connection.";
+            if (isSameChat()) {
+                // Put the question back in the input box, so it can be sent again
+                setMessages(oldMessages);
+                setInput(current => current || input);
+                setError(getDisplayError(err));
             }
-            setError(displayError);
         } finally {
-            setLoading(false)
-            setInput("")
+            if (isSameChat()) setLoading(false)
+        }
+    }
+
+    async function regenerate() {
+        const lastMessage = messages[messages.length - 1];
+        if (loading || !lastMessage || lastMessage.role !== 'assistant') return;
+        const chatId = ++openChatRef.current;
+        const isSameChat = () => openChatRef.current === chatId;
+        const oldMessages = messages;
+        const question = messages.slice(0, -1);
+
+        setError(null)
+        setLoading(true)
+        setMessages(question);
+
+        try {
+            const answer = user
+                ? await postJson(`/api/conversations/${activeConversationId}/regenerate`, {})
+                : await postJson('/api/chat/public', { messages: question.slice(-20) });
+            if (isSameChat()) {
+                setMessages([...question, { role: "assistant", content: answer.content }]);
+            }
+        } catch (err) {
+            console.error(err);
+            if (isSameChat()) {
+                setMessages(oldMessages);
+                setError(getDisplayError(err));
+            }
+        } finally {
+            if (isSameChat()) setLoading(false)
         }
     }
 
@@ -214,6 +243,7 @@ function UserContext({ children }) {
         input,
         setInput,
         sent,
+        regenerate,
         loading,
         setLoading,
         showResult,

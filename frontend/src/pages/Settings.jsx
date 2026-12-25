@@ -61,7 +61,7 @@ function Settings() {
                         <h3 style={{ marginBottom: '15px', color: '#ff4d4d' }}>Security</h3>
                         <div>
                             <button 
-                                onClick={logout}
+                                onClick={() => logout()}
                                 style={{
                                     padding: '10px 20px',
                                     borderRadius: '5px',

@@ -41,7 +41,7 @@ const CodeBlock = ({ match, children, props }) => {
 };
 
 function ChatSection() {
-  const { sent, input, setInput, showResult, messages, error, loading } = useContext(dataContext)
+  const { sent, regenerate, input, setInput, showResult, messages, error, loading } = useContext(dataContext)
   const { user } = useContext(AuthContext)
   
   const topSectionRef = useRef(null);
@@ -75,21 +75,6 @@ function ChatSection() {
     setTimeout(() => {
         setCopiedStates(prev => ({...prev, [index]: false}));
     }, 2000);
-  }
-
-  const handleRegenerate = () => {
-      if (messages.length > 0) {
-          let lastUserMessage = "";
-          for (let i = messages.length - 1; i >= 0; i--) {
-              if (messages[i].role === 'user') {
-                  lastUserMessage = messages[i].content;
-                  break;
-              }
-          }
-          if (lastUserMessage) {
-              sent(lastUserMessage);
-          }
-      }
   }
 
   return (
@@ -143,7 +128,7 @@ function ChatSection() {
                                                 <LuCopy /> {copiedStates[index] ? 'Copied ✓' : 'Copy'}
                                             </button>
                                             {index === messages.length - 1 && !loading && (
-                                                <button className="action-btn-text" onClick={handleRegenerate} title="Regenerate message">
+                                                <button className="action-btn-text" onClick={regenerate} title="Regenerate message">
                                                     <LuRefreshCw /> Regenerate
                                                 </button>
                                             )}

@@ -12,6 +12,10 @@ exports.register = async (req, res) => {
         if (typeof name !== 'string' || typeof email !== 'string' || typeof password !== 'string') {
             return res.status(400).json({ error: "Invalid input." });
         }
+        // bcrypt only uses the first 72 bytes of a password
+        if (password.length < 8 || Buffer.byteLength(password) > 72) {
+            return res.status(400).json({ error: "Password must be 8 to 72 characters long." });
+        }
         
         const existingUser = await User.findOne({ email });
         if (existingUser) {

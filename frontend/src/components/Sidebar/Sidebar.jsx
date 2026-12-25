@@ -108,8 +108,7 @@ function Sidebar() {
     } else if (type === 'DELETE') {
       deleteConversation(data._id);
     } else if (type === 'CREATE_ACCOUNT') {
-      logout();
-      navigate('/register');
+      logout('/register');
     }
     closeModal();
   };
